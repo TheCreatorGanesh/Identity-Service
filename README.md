@@ -117,3 +117,9 @@ docker compose -f docker/docker-compose.yml up -d
 # Start only PostgreSQL in Docker for local API debugging
 docker compose -f docker/docker-compose.local.yml up -d
 ```
+
+---
+
+## ⚙️ CI/CD & GitHub Repository Variables
+
+All GitHub Actions workflows read their configuration from **GitHub Repository Variables** (`${{ vars.* }}`). See [.github/README.md](.github/README.md) for the full list of required variables and setup commands.
