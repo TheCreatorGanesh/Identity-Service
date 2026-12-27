@@ -73,7 +73,7 @@ Add these under **GitHub Repository → Settings → Secrets and variables → A
 | `DOCKER_IMAGE_NAME` | `TheCreatorGanesh/Identity-Service` | Repository image name (lowercased automatically by `metadata-action`) |
 | `DOCKER_PR_IMAGE_NAME` | `identity-service` | Local lowercase tag name for PR verification builds |
 | `DOCKERFILE_PATH` | `src/IdentityService.API/Dockerfile` | Path to API Dockerfile |
-| `DOCKER_CONTEXT` | `.` | Docker build context |
+| `DOCKER_BUILD_CONTEXT` | `.` | Docker build context |
 | `DOCKER_PLATFORMS` | `linux/amd64,linux/arm64` | Multi-arch platforms for release pushes |
 | `TRIVY_FORMAT` | `sarif` | Trivy scan output format |
 | `TRIVY_OUTPUT_FILE` | `trivy-results.sarif` | Trivy SARIF report filename |
@@ -110,7 +110,7 @@ gh variable set DOCKER_REGISTRY --body "ghcr.io"
 gh variable set DOCKER_IMAGE_NAME --body "TheCreatorGanesh/Identity-Service"
 gh variable set DOCKER_PR_IMAGE_NAME --body "identity-service"
 gh variable set DOCKERFILE_PATH --body "src/IdentityService.API/Dockerfile"
-gh variable set DOCKER_CONTEXT --body "."
+gh variable set DOCKER_BUILD_CONTEXT --body "."
 gh variable set DOCKER_PLATFORMS --body "linux/amd64,linux/arm64"
 gh variable set TRIVY_FORMAT --body "sarif"
 gh variable set TRIVY_OUTPUT_FILE --body "trivy-results.sarif"
