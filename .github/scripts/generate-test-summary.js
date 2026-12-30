@@ -108,14 +108,22 @@ function generateSummary() {
       if (lineRateMatch && linesCoveredMatch) {
         const lineRate = (parseFloat(lineRateMatch[1]) * 100).toFixed(1);
         const branchRate = (parseFloat(branchRateMatch[1]) * 100).toFixed(1);
-        const lineBadge = lineRate >= 80 ? '🟢' : lineRate >= 60 ? '🟡' : '🔴';
+        const threshold = process.env.COVERAGE_THRESHOLD ? parseFloat(process.env.COVERAGE_THRESHOLD) : null;
+        const meetsThreshold = threshold === null || parseFloat(lineRate) >= threshold;
+        const lineBadge = meetsThreshold ? '🟢' : '🔴';
         const branchBadge = branchRate >= 80 ? '🟢' : branchRate >= 60 ? '🟡' : '🔴';
 
         summary += '### 📈 Code Coverage\n\n';
         summary += '| Metric | Coverage | Status | Details |\n';
         summary += '| :--- | :---: | :---: | :--- |\n';
-        summary += `| **Line Coverage** | **${lineRate}%** | ${lineBadge} | ${linesCoveredMatch[1]} of ${linesValidMatch[1]} lines covered |\n`;
+        const thresholdNote = threshold !== null ? ` (required: >= ${threshold.toFixed(1)}%)` : '';
+        summary += `| **Line Coverage** | **${lineRate}%** | ${lineBadge} | ${linesCoveredMatch[1]} of ${linesValidMatch[1]} lines covered${thresholdNote} |\n`;
         summary += `| **Branch Coverage** | **${branchRate}%** | ${branchBadge} | Decision branch coverage |\n\n`;
+
+        if (!meetsThreshold) {
+          summary += `> ❌ **Coverage check failed**: Line coverage (${lineRate}%) is below the required ${threshold.toFixed(1)}% threshold.\n\n`;
+          process.exitCode = 1;
+        }
 
         // Package breakdown
         const packageRegex = /<package\s+name="([^"]+)"\s+line-rate="([^"]+)"\s+branch-rate="([^"]+)"/g;

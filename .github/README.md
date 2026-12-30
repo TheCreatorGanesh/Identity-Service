@@ -41,6 +41,7 @@ Add these under **GitHub Repository → Settings → Secrets and variables → A
 | `SUMMARY_SCRIPT` | `.github/scripts/generate-test-summary.js` | Node script generating PR summary markdown |
 | `SUMMARY_OUTPUT_FILE` | `test-summary.md` | Output markdown filename for PR comment |
 | `PR_COMMENT_TAG` | `<!-- unit-test-coverage-summary -->` | HTML marker for sticky PR comment updates |
+| `COVERAGE_THRESHOLD` | `90.0` | Minimum required line coverage percentage |
 | `UNIT_TEST_ARTIFACT_NAME` | `unit-test-results` | Uploaded workflow artifact name |
 | `ARTIFACT_RETENTION_DAYS` | `7` | Artifact retention period (days) |
 
@@ -83,7 +84,7 @@ Add these under **GitHub Repository → Settings → Secrets and variables → A
 
 ## 🚀 Quick CLI Setup
 
-To provision all 29 Repository Variables via GitHub CLI (`gh`):
+To provision all 30 Repository Variables via GitHub CLI (`gh`):
 
 ```bash
 gh variable set RUNNER_OS --body "ubuntu-latest"
@@ -98,6 +99,7 @@ gh variable set COVERAGE_FILE_NAME --body "coverage.cobertura.xml"
 gh variable set SUMMARY_SCRIPT --body ".github/scripts/generate-test-summary.js"
 gh variable set SUMMARY_OUTPUT_FILE --body "test-summary.md"
 gh variable set PR_COMMENT_TAG --body "<!-- unit-test-coverage-summary -->"
+gh variable set COVERAGE_THRESHOLD --body "90.0"
 gh variable set UNIT_TEST_ARTIFACT_NAME --body "unit-test-results"
 gh variable set ARTIFACT_RETENTION_DAYS --body "7"
 gh variable set FORMAT_SEVERITY --body "error"
