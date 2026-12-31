@@ -69,10 +69,18 @@ public interface IOAuthAuthorizationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Processes a POST /oauth/authorize request with user credentials (or explicit denial),
+    /// Processes a POST /oauth/authorize request with user credentials,
     /// authenticates via <c>IExternalIdentityProvider</c>, and issues a short-lived authorization code.
     /// </summary>
     Task<OAuthAuthorizeResult> AuthorizeWithCredentialsAsync(
         OAuthAuthorizeSubmitRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Processes an explicit resource owner denial for an OAuth 2.0 authorization request,
+    /// validating the client and redirect_uri before returning an <c>access_denied</c> redirect.
+    /// </summary>
+    Task<OAuthAuthorizeResult> DenyAuthorizationAsync(
+        OAuthAuthorizeRequest request,
         CancellationToken cancellationToken = default);
 }

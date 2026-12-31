@@ -46,7 +46,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var (validationError, client, validatedRedirectUri, requestedScopes) =
+        var (validationError, client, registeredRedirectUri, requestedScopes) =
             await ValidateAuthorizeRequestAsync(request, cancellationToken);
 
         if (validationError is not null)
@@ -62,7 +62,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
                 {
                     ClientId = client!.ClientId,
                     ClientName = client.ClientName,
-                    RedirectUri = validatedRedirectUri!,
+                    RedirectUri = registeredRedirectUri!,
                     Scopes = requestedScopes!,
                     State = request.State,
                     CodeChallenge = request.CodeChallenge!,
@@ -76,14 +76,14 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
 
         if (user is null)
         {
-            _logger.LogWarning("Authenticated user {Email} does not exist in Identity DB.", authenticatedUserEmail);
-            return RedirectError(validatedRedirectUri!, "access_denied", "User account is not registered in the system.", request.State);
+            _logger.LogWarning("Authenticated user does not exist in Identity DB for client {ClientId}.", client!.ClientId);
+            return RedirectError(registeredRedirectUri!, "access_denied", "User account is not registered in the system.", request.State);
         }
 
         return await IssueAuthorizationCodeAsync(
             client!.ClientId,
             user.AggregateId,
-            validatedRedirectUri!,
+            registeredRedirectUri!,
             requestedScopes!,
             request.CodeChallenge!,
             request.CodeChallengeMethod!,
@@ -97,18 +97,12 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var (validationError, client, validatedRedirectUri, requestedScopes) =
+        var (validationError, client, registeredRedirectUri, requestedScopes) =
             await ValidateAuthorizeRequestAsync(request.ToAuthorizeRequest(), cancellationToken);
 
         if (validationError is not null)
         {
             return validationError;
-        }
-
-        if (!request.Approve)
-        {
-            _logger.LogInformation("Resource owner denied authorization for client {ClientId}.", client!.ClientId);
-            return RedirectError(validatedRedirectUri!, "access_denied", "The resource owner denied the request.", request.State);
         }
 
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -122,12 +116,12 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
         var authResult = await _externalIdp.AuthenticateAsync(request.Email, request.Password, cancellationToken);
         if (!authResult.IsSuccess)
         {
-            _logger.LogWarning("OAuth authorize authentication failed for {Email}: {Reason}", request.Email, authResult.FailureReason);
+            _logger.LogWarning("OAuth authorize authentication failed for client {ClientId}.", client!.ClientId);
 
             return authResult.FailureReason switch
             {
                 AuthFailureReason.UserDisabled => RedirectError(
-                    validatedRedirectUri!,
+                    registeredRedirectUri!,
                     "access_denied",
                     authResult.ErrorMessage ?? "User account is disabled.",
                     request.State),
@@ -146,19 +140,37 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
         var user = await _userRepository.GetByNormalizedEmailAsync(normalizedEmail, cancellationToken);
         if (user is null)
         {
-            _logger.LogWarning("User {Email} authenticated via IdP but does not exist in Identity DB.", normalizedEmail);
-            return RedirectError(validatedRedirectUri!, "access_denied", "User account is not registered in the system.", request.State);
+            _logger.LogWarning("User authenticated via IdP but does not exist in Identity DB for client {ClientId}.", client!.ClientId);
+            return RedirectError(registeredRedirectUri!, "access_denied", "User account is not registered in the system.", request.State);
         }
 
         return await IssueAuthorizationCodeAsync(
             client!.ClientId,
             user.AggregateId,
-            validatedRedirectUri!,
+            registeredRedirectUri!,
             requestedScopes!,
             request.CodeChallenge!,
             request.CodeChallengeMethod!,
             request.State,
             cancellationToken);
+    }
+
+    public async Task<OAuthAuthorizeResult> DenyAuthorizationAsync(
+        OAuthAuthorizeRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var (validationError, client, registeredRedirectUri, _) =
+            await ValidateAuthorizeRequestAsync(request, cancellationToken);
+
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        _logger.LogInformation("Resource owner denied authorization for client {ClientId}.", client!.ClientId);
+        return RedirectError(registeredRedirectUri!, "access_denied", "The resource owner denied the request.", request.State);
     }
 
     private async Task<(OAuthAuthorizeResult? ErrorResult, OAuthClientRecord? Client, string? RedirectUri, IReadOnlyList<string>? Scopes)>
@@ -173,7 +185,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
         var client = await _clientRepository.GetByClientIdAsync(request.ClientId.Trim(), cancellationToken);
         if (client is null || !client.IsActive)
         {
-            _logger.LogWarning("Authorization request rejected for unknown or inactive client_id: {ClientId}", request.ClientId);
+            _logger.LogWarning("Authorization request rejected for unknown or inactive client_id.");
             return (DirectError("unauthorized_client", "Unknown or inactive client_id."), null, null, null);
         }
 
@@ -182,9 +194,11 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
             return (DirectError("invalid_request", "Missing required parameter: redirect_uri."), null, null, null);
         }
 
-        var redirectUri = request.RedirectUri.Trim();
-        if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out _) ||
-            !client.RedirectUris.Contains(redirectUri, StringComparer.Ordinal))
+        var requestedRedirectUri = request.RedirectUri.Trim();
+        var registeredRedirectUri = client.RedirectUris.FirstOrDefault(
+            uri => string.Equals(uri, requestedRedirectUri, StringComparison.Ordinal));
+
+        if (registeredRedirectUri is null || !Uri.TryCreate(registeredRedirectUri, UriKind.Absolute, out _))
         {
             _logger.LogWarning("Authorization request rejected due to redirect_uri mismatch for client {ClientId}.", client.ClientId);
             return (DirectError("invalid_request", "The redirect_uri does not match any registered URI for this client."), null, null, null);
@@ -193,33 +207,33 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
         // Step 2: Client and redirect_uri are verified; all subsequent errors MUST redirect with state.
         if (!client.AllowedGrantTypes.Contains("authorization_code", StringComparer.Ordinal))
         {
-            return (RedirectError(redirectUri, "unauthorized_client", "Client is not authorized for the authorization_code grant type.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "unauthorized_client", "Client is not authorized for the authorization_code grant type.", request.State), null, null, null);
         }
 
         if (string.IsNullOrWhiteSpace(request.ResponseType))
         {
-            return (RedirectError(redirectUri, "invalid_request", "Missing required parameter: response_type.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "invalid_request", "Missing required parameter: response_type.", request.State), null, null, null);
         }
 
         if (!string.Equals(request.ResponseType, "code", StringComparison.Ordinal))
         {
-            return (RedirectError(redirectUri, "unsupported_response_type", "Only response_type=code is supported.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "unsupported_response_type", "Only response_type=code is supported.", request.State), null, null, null);
         }
 
         // Step 3: Validate mandatory PKCE (RFC 7636 S256).
         if (string.IsNullOrWhiteSpace(request.CodeChallenge))
         {
-            return (RedirectError(redirectUri, "invalid_request", "Missing required parameter: code_challenge.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "invalid_request", "Missing required parameter: code_challenge.", request.State), null, null, null);
         }
 
         if (!IsValidCodeChallenge(request.CodeChallenge))
         {
-            return (RedirectError(redirectUri, "invalid_request", "Invalid code_challenge format.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "invalid_request", "Invalid code_challenge format.", request.State), null, null, null);
         }
 
         if (!string.Equals(request.CodeChallengeMethod, "S256", StringComparison.Ordinal))
         {
-            return (RedirectError(redirectUri, "invalid_request", "Unsupported or missing code_challenge_method. Only S256 is supported.", request.State), null, null, null);
+            return (RedirectError(registeredRedirectUri, "invalid_request", "Unsupported or missing code_challenge_method. Only S256 is supported.", request.State), null, null, null);
         }
 
         // Step 4: Validate scopes against client.AllowedScopes.
@@ -235,19 +249,19 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
             {
                 if (!client.AllowedScopes.Contains(scope, StringComparer.Ordinal))
                 {
-                    return (RedirectError(redirectUri, "invalid_scope", $"Requested scope '{scope}' is not allowed for this client.", request.State), null, null, null);
+                    return (RedirectError(registeredRedirectUri, "invalid_scope", $"Requested scope '{scope}' is not allowed for this client.", request.State), null, null, null);
                 }
             }
             scopes = requested;
         }
 
-        return (null, client, redirectUri, scopes);
+        return (null, client, registeredRedirectUri, scopes);
     }
 
     private async Task<OAuthAuthorizeResult> IssueAuthorizationCodeAsync(
         string clientId,
         string userId,
-        string redirectUri,
+        string registeredRedirectUri,
         IReadOnlyList<string> scopes,
         string codeChallenge,
         string codeChallengeMethod,
@@ -261,7 +275,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
             Code: code,
             ClientId: clientId,
             UserId: userId,
-            RedirectUri: redirectUri,
+            RedirectUri: registeredRedirectUri,
             Scopes: scopes,
             CodeChallenge: codeChallenge,
             CodeChallengeMethod: codeChallengeMethod,
@@ -280,7 +294,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
             parameters["state"] = state;
         }
 
-        var redirectUrl = AppendQueryParameters(redirectUri, parameters);
+        var redirectUrl = AppendQueryParameters(registeredRedirectUri, parameters);
         _logger.LogInformation("Issued authorization code for client {ClientId} and user {UserId}.", clientId, userId);
 
         return new OAuthAuthorizeResult(
@@ -295,7 +309,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
             Error: error,
             ErrorDescription: description);
 
-    private static OAuthAuthorizeResult RedirectError(string redirectUri, string error, string description, string? state)
+    private static OAuthAuthorizeResult RedirectError(string registeredRedirectUri, string error, string description, string? state)
     {
         var parameters = new Dictionary<string, string?>
         {
@@ -309,7 +323,7 @@ public sealed class OAuthAuthorizationService : IOAuthAuthorizationService
 
         return new OAuthAuthorizeResult(
             Outcome: OAuthAuthorizeOutcome.RedirectError,
-            RedirectUrl: AppendQueryParameters(redirectUri, parameters),
+            RedirectUrl: AppendQueryParameters(registeredRedirectUri, parameters),
             Error: error,
             ErrorDescription: description);
     }

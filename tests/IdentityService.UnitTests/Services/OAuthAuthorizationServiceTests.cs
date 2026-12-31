@@ -297,13 +297,13 @@ public sealed class OAuthAuthorizationServiceTests
     }
 
     [Fact]
-    public async Task AuthorizeWithCredentialsAsync_WhenUserDenies_RedirectsAccessDeniedWithoutCallingIdp()
+    public async Task DenyAuthorizationAsync_WhenValidClient_RedirectsAccessDeniedWithoutCallingIdp()
     {
         var sut = CreateSut();
         _clientRepo.GetByClientIdAsync(ValidClientId, Arg.Any<CancellationToken>())
             .Returns(CreateValidClient());
 
-        var result = await sut.AuthorizeWithCredentialsAsync(CreateValidSubmitRequest(approve: false));
+        var result = await sut.DenyAuthorizationAsync(CreateValidRequest());
 
         result.Outcome.Should().Be(OAuthAuthorizeOutcome.RedirectError);
         result.Error.Should().Be("access_denied");

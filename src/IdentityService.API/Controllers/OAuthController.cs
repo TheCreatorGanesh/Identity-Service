@@ -93,7 +93,9 @@ public sealed class OAuthController(
             });
         }
 
-        var result = await authorizationService.AuthorizeWithCredentialsAsync(submitRequest, cancellationToken);
+        var result = submitRequest.Approve
+            ? await authorizationService.AuthorizeWithCredentialsAsync(submitRequest, cancellationToken)
+            : await authorizationService.DenyAuthorizationAsync(submitRequest.ToAuthorizeRequest(), cancellationToken);
         return MapResult(result);
     }
 
