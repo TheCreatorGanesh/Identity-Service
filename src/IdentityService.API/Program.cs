@@ -1,4 +1,3 @@
-using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -71,26 +70,29 @@ builder.Services.AddCors(options =>
 });
 
 // ── Authentication (JWT Bearer) ──────────────────────────────────────────────
-var keyBytes = Encoding.UTF8.GetBytes(appSettings.Jwt.Key);
-
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
 })
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = appSettings.Jwt.Issuer,
-        ValidAudience = appSettings.Jwt.Audience,
-        IssuerSigningKey = new SymmetricSecurityKey(keyBytes)
-    };
-});
+.AddJwtBearer();
+
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<Microsoft.Extensions.Options.IOptions<JwtOptions>, IdentityService.Application.Interfaces.ISigningKeyProvider>(
+        (options, jwtOptionsAccessor, signingKeyProvider) =>
+        {
+            var jwtOptions = jwtOptionsAccessor.Value;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtOptions.Issuer,
+                ValidAudience = jwtOptions.Audience,
+                IssuerSigningKeys = signingKeyProvider.GetValidationKeys()
+            };
+        });
 
 builder.Services.AddAuthorization();
 
