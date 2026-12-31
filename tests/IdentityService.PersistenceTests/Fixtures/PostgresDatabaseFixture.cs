@@ -5,7 +5,7 @@ using IdentityService.Core.Configuration;
 using IdentityService.Infrastructure.Migrations;
 using IdentityService.Infrastructure.Persistence;
 
-namespace IdentityService.IntegrationTests.Fixtures;
+namespace IdentityService.PersistenceTests.Fixtures;
 
 /// <summary>
 /// Provides a live PostgreSQL connection and ensures embedded migrations are applied

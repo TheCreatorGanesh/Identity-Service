@@ -3,9 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using IdentityService.Core.Models;
 using IdentityService.Infrastructure.Repositories;
-using IdentityService.IntegrationTests.Fixtures;
+using IdentityService.PersistenceTests.Fixtures;
 
-namespace IdentityService.IntegrationTests.Tests;
+namespace IdentityService.PersistenceTests.Tests;
 
 public sealed class OAuthPersistenceIntegrationTests : IClassFixture<PostgresDatabaseFixture>
 {
