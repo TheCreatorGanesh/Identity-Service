@@ -23,7 +23,7 @@ public sealed class WellKnownController(
 ) : ControllerBase
 {
     private static readonly string[] ResponseTypesSupported = ["code"];
-    private static readonly string[] GrantTypesSupported = ["authorization_code", "refresh_token"];
+    private static readonly string[] GrantTypesSupported = ["authorization_code", "refresh_token", "client_credentials"];
     private static readonly string[] ScopesSupported = ["openid", "profile", "email", "offline_access"];
     private static readonly string[] SubjectTypesSupported = ["public"];
     private static readonly string[] TokenEndpointAuthMethodsSupported = ["client_secret_post", "client_secret_basic", "none"];

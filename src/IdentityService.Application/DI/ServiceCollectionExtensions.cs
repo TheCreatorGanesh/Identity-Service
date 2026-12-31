@@ -12,6 +12,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOAuthAuthorizationService, OAuthAuthorizationService>();
+        services.AddScoped<IOAuthTokenService, OAuthTokenService>();
         return services;
     }
 }

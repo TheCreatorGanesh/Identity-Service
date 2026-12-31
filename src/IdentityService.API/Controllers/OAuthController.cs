@@ -17,7 +17,8 @@ namespace IdentityService.API.Controllers;
 [Route("oauth")]
 [Produces("application/json")]
 public sealed class OAuthController(
-    IOAuthAuthorizationService authorizationService
+    IOAuthAuthorizationService authorizationService,
+    IOAuthTokenService tokenService
 ) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -123,6 +124,97 @@ public sealed class OAuthController(
     }
 
     /// <summary>
+    /// OAuth 2.0 Token Endpoint (POST /oauth/token).
+    /// Supports <c>authorization_code</c> (with PKCE), <c>refresh_token</c> (with rotation and reuse detection),
+    /// and <c>client_credentials</c> grants using <c>application/x-www-form-urlencoded</c>.
+    /// </summary>
+    /// <response code="200">Issued access token (and optional refresh/ID token).</response>
+    /// <response code="400">Invalid request, invalid grant, unauthorized client, or unsupported grant type.</response>
+    /// <response code="401">Client authentication failed (<c>invalid_client</c>).</response>
+    [AllowAnonymous]
+    [HttpPost("token")]
+    [ProducesResponseType(typeof(OAuthTokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Token(CancellationToken cancellationToken)
+    {
+        if (!Request.HasFormContentType)
+        {
+            return BadRequest(new OAuthErrorResponse
+            {
+                Error = "invalid_request",
+                ErrorDescription = "Content-Type must be application/x-www-form-urlencoded."
+            });
+        }
+
+        var form = await Request.ReadFormAsync(cancellationToken);
+        var request = new OAuthTokenRequest
+        {
+            GrantType = form["grant_type"],
+            Code = form["code"],
+            RedirectUri = form["redirect_uri"],
+            CodeVerifier = form["code_verifier"],
+            RefreshToken = form["refresh_token"],
+            Scope = form["scope"],
+            ClientId = form["client_id"],
+            ClientSecret = form["client_secret"],
+            AuthorizationHeader = Request.Headers.Authorization.ToString()
+        };
+
+        var result = await tokenService.ExchangeTokenAsync(request, cancellationToken);
+        if (result.Outcome == OAuthTokenOutcome.Success)
+        {
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers.Pragma = "no-cache";
+            return Ok(result.TokenResponse);
+        }
+
+        return MapTokenError(result.Outcome, result.Error, result.ErrorDescription, result.UsedBasicAuth);
+    }
+
+    /// <summary>
+    /// OAuth 2.0 Token Revocation Endpoint (POST /oauth/revoke, RFC 7009).
+    /// Revokes refresh tokens (and invalidates rotated chains) or accepts stateless access tokens.
+    /// </summary>
+    /// <response code="200">Token revoked (or unknown/already invalid per RFC 7009).</response>
+    /// <response code="400">Missing or malformed request parameters.</response>
+    /// <response code="401">Client authentication failed (<c>invalid_client</c>).</response>
+    [AllowAnonymous]
+    [HttpPost("revoke")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Revoke(CancellationToken cancellationToken)
+    {
+        if (!Request.HasFormContentType)
+        {
+            return BadRequest(new OAuthErrorResponse
+            {
+                Error = "invalid_request",
+                ErrorDescription = "Content-Type must be application/x-www-form-urlencoded."
+            });
+        }
+
+        var form = await Request.ReadFormAsync(cancellationToken);
+        var request = new OAuthRevokeRequest
+        {
+            Token = form["token"],
+            TokenTypeHint = form["token_type_hint"],
+            ClientId = form["client_id"],
+            ClientSecret = form["client_secret"],
+            AuthorizationHeader = Request.Headers.Authorization.ToString()
+        };
+
+        var result = await tokenService.RevokeTokenAsync(request, cancellationToken);
+        if (result.Outcome == OAuthTokenOutcome.Success)
+        {
+            return Ok();
+        }
+
+        return MapTokenError(result.Outcome, result.Error, result.ErrorDescription, result.UsedBasicAuth);
+    }
+
+    /// <summary>
     /// OpenID Connect UserInfo Endpoint (GET /oauth/userinfo).
     /// Returns claims for the authenticated Bearer token.
     /// </summary>
@@ -223,4 +315,29 @@ public sealed class OAuthController(
                 ErrorDescription = "Unexpected authorization outcome."
             })
         };
+
+    private IActionResult MapTokenError(
+        OAuthTokenOutcome outcome,
+        string? error,
+        string? description,
+        bool usedBasicAuth)
+    {
+        var payload = new OAuthErrorResponse
+        {
+            Error = error ?? "invalid_request",
+            ErrorDescription = description
+        };
+
+        if (outcome == OAuthTokenOutcome.InvalidClient)
+        {
+            if (usedBasicAuth)
+            {
+                Response.Headers.WWWAuthenticate = "Basic realm=\"oauth\"";
+            }
+
+            return Unauthorized(payload);
+        }
+
+        return BadRequest(payload);
+    }
 }

@@ -80,7 +80,8 @@ public sealed class OidcEndpointsTests
     public void UserInfo_WithValidClaims_ReturnsUserClaims()
     {
         var authService = Substitute.For<IOAuthAuthorizationService>();
-        var controller = new OAuthController(authService)
+        var tokenService = Substitute.For<IOAuthTokenService>();
+        var controller = new OAuthController(authService, tokenService)
         {
             ControllerContext = new ControllerContext
             {
@@ -110,7 +111,8 @@ public sealed class OidcEndpointsTests
     public void UserInfo_WithoutSubjectClaim_Returns401Unauthorized()
     {
         var authService = Substitute.For<IOAuthAuthorizationService>();
-        var controller = new OAuthController(authService)
+        var tokenService = Substitute.For<IOAuthTokenService>();
+        var controller = new OAuthController(authService, tokenService)
         {
             ControllerContext = new ControllerContext
             {
