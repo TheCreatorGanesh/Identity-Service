@@ -9,6 +9,7 @@ All GitHub Actions workflows in `.github/workflows/` are **100% configuration-dr
 | Workflow | File | Triggers | Purpose |
 | :--- | :--- | :--- | :--- |
 | **Build & Unit Tests** | `ci-unit-tests.yml` | PR, push to `main`, manual | Restores, builds, runs unit tests with coverage, uploads artifacts, and posts a sticky PR summary comment |
+| **API Integration Tests** | `ci-integration-tests.yml` | PR, push to `main`, manual | Starts `postgres:17-alpine` & `IdentityService.API` (or targets `dev`/`stg` via `workflow_dispatch`), runs black-box integration tests, and uploads `.trx` results |
 | **Code Formatting** | `code-formatting.yml` | PR, push to `main`, manual | Enforces `dotnet format --verify-no-changes` |
 | **Security & Compliance** | `security.yml` | PR, push to `main`, weekly cron, manual | Runs Gitleaks secret scanning, NuGet CVE audit, and CodeQL SAST analysis |
 | **Release Drafter** | `release-drafter.yml` | PR, push to `main`, manual | Auto-labels PRs and maintains a Draft GitHub Release with categorized changelog notes |
@@ -79,6 +80,31 @@ Add these under **GitHub Repository → Settings → Secrets and variables → A
 | `TRIVY_FORMAT` | `sarif` | Trivy scan output format |
 | `TRIVY_OUTPUT_FILE` | `trivy-results.sarif` | Trivy SARIF report filename |
 | `TRIVY_SEVERITY` | `CRITICAL,HIGH` | Severities reported by Trivy |
+
+### 7. API Integration Tests (`ci-integration-tests.yml`)
+
+| Variable | Value | Description |
+| :--- | :--- | :--- |
+| `INTEGRATION_API_PROJECT` | `src/IdentityService.API/IdentityService.API.csproj` | API `.csproj` path started for local PR/`main` runs |
+| `INTEGRATION_TEST_PROJECT` | `tests/IdentityService.IntegrationTests/IdentityService.IntegrationTests.csproj` | Integration test `.csproj` path |
+| `INTEGRATION_TEST_RESULTS_DIR` | `tests/IdentityService.IntegrationTests/TestResults` | Directory for `.trx` integration test output |
+| `INTEGRATION_TRX_LOG_FILE` | `integration-tests.trx` | TRX test report filename |
+| `INTEGRATION_TEST_ARTIFACT_NAME` | `integration-test-results` | Uploaded workflow artifact name |
+| `INTEGRATION_API_PORT` | `8081` | Local API port used during CI runs |
+| `INTEGRATION_POSTGRES_DB` | `IdentityManagement` | PostgreSQL database name for `postgres:17-alpine` |
+| `INTEGRATION_POSTGRES_USER` | `postgres` | PostgreSQL username for `postgres:17-alpine` |
+| `INTEGRATION_IDENTITY_PROVIDER` | `LocalStub` | Identity provider mode for local CI (`LocalStub` or `Firebase`) |
+| `INTEGRATION_TEST_EMAIL` | `test@rest.com` | Test account email for integration tests |
+| `INTEGRATION_DEV_API_URL` | `https://...` | Optional base URL for `workflow_dispatch` `dev` target |
+| `INTEGRATION_STG_API_URL` | `https://...` | Optional base URL for `workflow_dispatch` `stg` target |
+
+#### Optional Repository Secrets (`ci-integration-tests.yml`)
+
+| Secret | Description |
+| :--- | :--- |
+| `INTEGRATION_POSTGRES_PASSWORD` | PostgreSQL password for local CI service container (defaults to `postgres` if unset) |
+| `INTEGRATION_TEST_PASSWORD` | Test account password (defaults to `Password123!` for `LocalStub`; required for remote `dev`/`stg` runs) |
+| `FIREBASE_API_KEY` | Firebase Web API Key if `INTEGRATION_IDENTITY_PROVIDER` is set to `Firebase` |
 
 ---
 
