@@ -133,7 +133,6 @@ public sealed class OAuthController(
     /// <response code="401">Client authentication failed (<c>invalid_client</c>).</response>
     [AllowAnonymous]
     [HttpPost("token")]
-    [Consumes("application/x-www-form-urlencoded")]
     [ProducesResponseType(typeof(OAuthTokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status401Unauthorized)]
@@ -182,7 +181,6 @@ public sealed class OAuthController(
     /// <response code="401">Client authentication failed (<c>invalid_client</c>).</response>
     [AllowAnonymous]
     [HttpPost("revoke")]
-    [Consumes("application/x-www-form-urlencoded")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status401Unauthorized)]
