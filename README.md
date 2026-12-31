@@ -95,6 +95,9 @@ Currently, authentication is exposed via custom REST endpoints (`/api/v1/auth/*`
 - **Discovery, JWKS & UserInfo (`IS-13`)** *(Done)*: Asymmetric JWT signing (`RS256`/`ES256`), `/.well-known/openid-configuration`, `/.well-known/jwks.json`, and `/oauth/userinfo` so resource servers can validate tokens without sharing symmetric secrets.
 - **Verification & Migration (`IS-15`)**: Expanded integration tests, OpenAPI/Swagger/Scalar updates, and a migration path from `/api/v1/auth/login` — see [docs/oauth2-migration-guide.md](docs/oauth2-migration-guide.md).
 
+For a concise reference of all business rules, validation order, token lifetimes, and security invariants (for engineers and AI agents), see [docs/business-logic.md](docs/business-logic.md).
+For per-table PostgreSQL schema documentation (columns, constraints, indexes, foreign keys, and repository queries), see [docs/database/README.md](docs/database/README.md).
+
 ---
 
 ## 🛠️ Endpoints
