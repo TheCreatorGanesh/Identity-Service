@@ -50,6 +50,11 @@ wwwroot/dist/
 .env
 .env.*
 !.env.example
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
 appsettings.*.json
 !appsettings.json
 
@@ -69,11 +74,15 @@ CodeCoverage/
 # MSBuild
 *.binlog
 
-# macOS
+# macOS & OS
 .DS_Store
 .AppleDouble
 .LSOverride
+._*
+Thumbs.db
+Desktop.ini
 *.swp
+*.swo
 
 # General
 ~$*
@@ -85,3 +94,7 @@ CodeCoverage/
 # AI temp artifacts
 .temp/*
 !.temp/README.md
+
+# Accidental $HOME / OS tool directories
+Library/
+.local/
