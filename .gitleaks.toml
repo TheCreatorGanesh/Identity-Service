@@ -1,10 +1,9 @@
 [extend]
 # Uses default Gitleaks rule configuration
+useDefault = true
 
 [allowlist]
-description = "Allowlist for safe local development placeholders and mock accounts"
-paths = [
-  '''docker/\.env\.example$''',
-  '''tests/.*''',
-  '''src/IdentityService\.Infrastructure/IdentityProviders/LocalStub/.*'''
+description = "Allowlist historical dummy test key commit in AuthAppSettingsTests.cs"
+commits = [
+  "ae1b91a80328a00d6576a7758af72c3e38133691"
 ]

@@ -16,5 +16,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/IdentityService.UnitTests/IdentityService.UnitTests.csproj" />
     <Project Path="tests/IdentityService.IntegrationTests/IdentityService.IntegrationTests.csproj" />
+    <Project Path="tests/IdentityService.PersistenceTests/IdentityService.PersistenceTests.csproj" />
   </Folder>
 </Solution>

@@ -20,7 +20,7 @@ jobs:
     name: Update Draft Release
     runs-on: ${{ vars.RUNNER_OS }}
     steps:
-      - uses: release-drafter/release-drafter@v6
+      - uses: release-drafter/release-drafter@v7
         with:
           config-name: ${{ env.RELEASE_DRAFTER_CONFIG }}
         env:

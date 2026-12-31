@@ -23,6 +23,7 @@ env:
   SUMMARY_SCRIPT: ${{ vars.SUMMARY_SCRIPT }}
   SUMMARY_OUTPUT_FILE: ${{ vars.SUMMARY_OUTPUT_FILE }}
   PR_COMMENT_TAG: ${{ vars.PR_COMMENT_TAG }}
+  COVERAGE_THRESHOLD: ${{ vars.COVERAGE_THRESHOLD }}
   ARTIFACT_NAME: ${{ vars.UNIT_TEST_ARTIFACT_NAME }}
   ARTIFACT_RETENTION_DAYS: ${{ vars.ARTIFACT_RETENTION_DAYS }}
 
@@ -37,10 +38,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
@@ -88,7 +89,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: |
