@@ -108,6 +108,24 @@ dotnet test tests/IdentityService.UnitTests/IdentityService.UnitTests.csproj
 
 ---
 
+## 🧹 Code Formatting & Pre-Commit Hook
+
+This repository uses [Husky.Net](https://alirezanet.github.io/Husky.Net/) and [Gitleaks](https://github.com/gitleaks/gitleaks) to automatically scan staged changes for secrets and run `dotnet format` on staged `.cs` files before committing.
+
+1. Install Gitleaks (required for pre-commit secret scanning):
+
+   ```bash
+   brew install gitleaks
+   ```
+
+2. Install the local .NET tools and Git hooks:
+
+   ```bash
+   dotnet tool restore && dotnet husky install
+   ```
+
+---
+
 ## 🐳 Docker Orchestration
 
 ```bash

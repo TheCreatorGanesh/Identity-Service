@@ -1,0 +1,43 @@
+{
+   "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
+   "tasks": [
+      {
+         "name": "gitleaks-secret-scan",
+         "group": "pre-commit",
+         "command": "bash",
+         "args": [
+            "-c",
+            "if ! command -v gitleaks >/dev/null 2>&1; then echo 'ERROR: gitleaks is not installed. Install it (e.g., brew install gitleaks) to enable pre-commit secret scanning.' >&2; exit 1; fi; gitleaks git --pre-commit --staged --redact --verbose --config .gitleaks.toml"
+         ]
+      },
+      {
+         "name": "dotnet-format",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [
+            "format",
+            "IdentityService.slnx",
+            "--no-restore",
+            "--severity",
+            "error",
+            "--include",
+            "${staged}"
+         ],
+         "include": [
+            "**/*.cs"
+         ]
+      },
+      {
+         "name": "git-add-formatted",
+         "group": "pre-commit",
+         "command": "git",
+         "args": [
+            "add",
+            "${staged}"
+         ],
+         "include": [
+            "**/*.cs"
+         ]
+      }
+   ]
+}
