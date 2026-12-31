@@ -83,6 +83,20 @@ graph TD
 
 ---
 
+## 🔐 OAuth 2.0 / OIDC Architecture & Roadmap
+
+`Identity-Service` never stores user passwords. It delegates credential verification to the configured `IExternalIdentityProvider` (e.g., Firebase, Microsoft Entra ID, AWS Cognito, or `LocalStub`), resolves internal user roles from PostgreSQL, and mints JWT Bearer tokens for downstream services.
+
+Currently, authentication is exposed via custom REST endpoints (`/api/v1/auth/*`). To become fully **OAuth 2.0 / OIDC compliant** while keeping external IdP delegation, the planned roadmap (tracked under Jira Epic `IS-12`) evolves `Identity-Service` into an **OAuth 2.0 Authorization Server / Identity Broker**:
+
+- **Client Registry & Persistence (`IS-14`)**: Store OAuth 2.0 clients, single-use authorization codes (with PKCE challenges), and rotatable/revocable refresh tokens.
+- **Authorization Endpoint with PKCE (`IS-17`)**: `GET/POST /oauth/authorize` (RFC 6749 + RFC 7636 `S256` PKCE), delegating user authentication to `IExternalIdentityProvider`.
+- **Token & Revocation Endpoints (`IS-16`)**: `POST /oauth/token` (`authorization_code`, `refresh_token` rotation, `client_credentials`) and `POST /oauth/revoke` (RFC 7009).
+- **Discovery, JWKS & UserInfo (`IS-13`)**: Asymmetric JWT signing (`RS256`/`ES256`), `/.well-known/openid-configuration`, `/.well-known/jwks.json`, and `/oauth/userinfo` so resource servers can validate tokens without sharing symmetric secrets.
+- **Verification & Migration (`IS-15`)**: Expanded integration tests, OpenAPI/Swagger/Scalar updates, and a migration path from `/api/v1/auth/login`.
+
+---
+
 ## 🛠️ Endpoints
 
 | Route                          | Method | Authorization | Description                                                    |

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using IdentityService.Core.Interfaces;
 using IdentityService.Infrastructure.Migrations;
+using IdentityService.Infrastructure.Persistence;
 using IdentityService.Infrastructure.Repositories;
 
 namespace IdentityService.Infrastructure.DI;
@@ -17,7 +18,11 @@ public static class ServiceCollectionExtensions
     {
         // Infrastructure is focused exclusively on DB access and persistence
         services.AddSingleton<PostgresMigrationRunner>();
+        services.AddSingleton<IDbConnectionFactory, NpgsqlConnectionFactory>();
         services.AddScoped<IIdentityUserRepository, PostgresIdentityUserRepository>();
+        services.AddScoped<IOAuthClientRepository, PostgresOAuthClientRepository>();
+        services.AddScoped<IOAuthAuthorizationCodeRepository, PostgresOAuthAuthorizationCodeRepository>();
+        services.AddScoped<IOAuthRefreshTokenRepository, PostgresOAuthRefreshTokenRepository>();
 
         return services;
     }
