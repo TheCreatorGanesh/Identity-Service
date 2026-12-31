@@ -1,10 +1,9 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
 using Npgsql;
 using Scalar.AspNetCore;
+using IdentityService.API.OpenApi;
 using IdentityService.Application.DI;
 using IdentityService.Core.Configuration;
 using IdentityService.Core.DI;
@@ -97,51 +96,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 
 // ── OpenAPI (built-in .NET 10 + Scalar UI) ───────────────────────────────────
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, context, ct) =>
-    {
-        document.Info = new()
-        {
-            Title = "Identity Service API",
-            Version = "v1",
-            Description = "Decoupled, configuration-driven authentication service for Identity Service."
-        };
-
-        document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes.TryAdd("BearerAuth", new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT",
-            Description = "Provide JWT Access Token."
-        });
-
-        return Task.CompletedTask;
-    });
-
-    options.AddOperationTransformer((operation, context, ct) =>
-    {
-        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
-        var hasAuthorize = metadata.Any(m => m is AuthorizeAttribute);
-        var hasAllowAnonymous = metadata.Any(m => m is AllowAnonymousAttribute);
-
-        if (hasAuthorize && !hasAllowAnonymous)
-        {
-            operation.Security ??= new List<OpenApiSecurityRequirement>();
-            operation.Security.Add(new OpenApiSecurityRequirement
-            {
-                {
-                    new OpenApiSecuritySchemeReference("BearerAuth", context.Document),
-                    new List<string>()
-                }
-            });
-        }
-
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddIdentityServiceOpenApi(appSettings.Jwt);
 
 builder.Services.AddSwaggerGen();
 
@@ -158,6 +113,9 @@ if (app.Environment.IsDevelopment())
     {
         options.Title = "🔐 Identity Service API";
         options.Theme = ScalarTheme.DeepSpace;
+        options.AddPreferredSecuritySchemes(
+            OpenApiConfigurationExtensions.BearerSchemeId,
+            OpenApiConfigurationExtensions.OAuth2SchemeId);
     });
 
     app.UseSwagger();
@@ -165,6 +123,8 @@ if (app.Environment.IsDevelopment())
     {
         options.DocumentTitle = "🔐 Identity Service API";
         options.SwaggerEndpoint("/openapi/v1.json", "v1");
+        options.OAuthAppName("Identity Service API");
+        options.OAuthUsePkce();
     });
 }
 
