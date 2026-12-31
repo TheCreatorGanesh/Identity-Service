@@ -277,7 +277,10 @@ public sealed class OidcDiscoveryAndJwksIntegrationTests : IClassFixture<Running
             ["response_type"] = "code",
             ["client_id"] = clientId,
             ["redirect_uri"] = redirectUri,
-            ["state"] = "deny-state-123"
+            ["scope"] = "openid profile",
+            ["state"] = "deny-state-123",
+            ["code_challenge"] = codeChallenge,
+            ["code_challenge_method"] = "S256"
         }));
 
         denyResp.StatusCode.Should().Be(HttpStatusCode.Found);
