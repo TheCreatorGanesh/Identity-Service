@@ -285,13 +285,97 @@ public sealed class OAuthTokenIntegrationTests : IClassFixture<RunningApiFixture
         }));
         postReuseResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        // Step 8: Revoke endpoint succeeds
+        // Step 8: Revoke endpoint succeeds (and subsequent refresh with revoked token fails)
         var revokeResp = await _fixture.HttpClient.PostAsync("oauth/revoke", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["token"] = rotatedTokens.RefreshToken!,
+            ["token_type_hint"] = "refresh_token",
             ["client_id"] = clientId
         }));
         revokeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var postRevokeRefresh = await _fixture.HttpClient.PostAsync("oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["client_id"] = clientId,
+            ["refresh_token"] = rotatedTokens.RefreshToken!
+        }));
+        postRevokeRefresh.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Revoke_ActiveRefreshToken_PreventsSubsequentRefresh()
+    {
+        if (!_fixture.IsServiceAvailable || !_canSeedClients)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_fixture.TestEmail) || string.IsNullOrWhiteSpace(_fixture.TestPassword))
+        {
+            return;
+        }
+
+        var clientId = $"it-revoke-{Guid.NewGuid():N}";
+        const string redirectUri = "https://app.sms.local/callback";
+        await SeedClientAsync(new OAuthClientRecord(
+            ClientId: clientId,
+            ClientName: "Integration Test Revocation Client",
+            ClientSecretHash: null,
+            RedirectUris: [redirectUri],
+            AllowedGrantTypes: ["authorization_code", "refresh_token"],
+            AllowedScopes: ["openid", "profile", "email"],
+            IsConfidential: false,
+            IsActive: true));
+
+        var codeVerifier = OAuthCryptoHelper.GenerateOpaqueToken() + OAuthCryptoHelper.GenerateOpaqueToken();
+        var codeChallenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(codeVerifier)));
+
+        using var noRedirectClient = CreateNoRedirectClient();
+        var authResp = await noRedirectClient.PostAsync("oauth/authorize", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["response_type"] = "code",
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = "openid profile email",
+            ["state"] = "it-revoke-state",
+            ["code_challenge"] = codeChallenge,
+            ["code_challenge_method"] = "S256",
+            ["email"] = _fixture.TestEmail,
+            ["password"] = _fixture.TestPassword
+        }));
+        authResp.StatusCode.Should().Be(HttpStatusCode.Found);
+        var code = ExtractQueryParam(authResp.Headers.Location!, "code")!;
+
+        var tokenResp = await _fixture.HttpClient.PostAsync("oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["client_id"] = clientId,
+            ["code"] = code,
+            ["redirect_uri"] = redirectUri,
+            ["code_verifier"] = codeVerifier
+        }));
+        tokenResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var tokens = JsonSerializer.Deserialize<OAuthTokenResponse>(await tokenResp.Content.ReadAsStringAsync(), JsonOptions)!;
+
+        var revokeResp = await _fixture.HttpClient.PostAsync("oauth/revoke", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["token"] = tokens.RefreshToken!,
+            ["token_type_hint"] = "refresh_token",
+            ["client_id"] = clientId
+        }));
+        revokeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var refreshAfterRevoke = await _fixture.HttpClient.PostAsync("oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["client_id"] = clientId,
+            ["refresh_token"] = tokens.RefreshToken!
+        }));
+        refreshAfterRevoke.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = JsonSerializer.Deserialize<OAuthErrorResponse>(await refreshAfterRevoke.Content.ReadAsStringAsync(), JsonOptions);
+        error.Should().NotBeNull();
+        error!.Error.Should().Be("invalid_grant");
     }
 
     [Fact]
