@@ -61,13 +61,6 @@ public sealed class OAuthAuthorizeSubmitRequest
     [JsonPropertyName("password")]
     public string? Password { get; set; }
 
-    /// <summary>
-    /// Whether the resource owner approves the authorization request (defaults to true).
-    /// Set to false to explicitly deny and trigger an <c>access_denied</c> redirect.
-    /// </summary>
-    [JsonPropertyName("approve")]
-    public bool Approve { get; set; } = true;
-
     public OAuthAuthorizeRequest ToAuthorizeRequest() => new()
     {
         ResponseType = ResponseType,

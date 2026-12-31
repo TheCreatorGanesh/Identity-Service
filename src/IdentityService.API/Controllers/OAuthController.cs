@@ -93,9 +93,31 @@ public sealed class OAuthController(
             });
         }
 
-        var result = submitRequest.Approve
-            ? await authorizationService.AuthorizeWithCredentialsAsync(submitRequest, cancellationToken)
-            : await authorizationService.DenyAuthorizationAsync(submitRequest.ToAuthorizeRequest(), cancellationToken);
+        var result = await authorizationService.AuthorizeWithCredentialsAsync(submitRequest, cancellationToken);
+        return MapResult(result);
+    }
+
+    /// <summary>
+    /// Explicit resource owner denial endpoint (POST /oauth/authorize/deny).
+    /// Validates client and redirect_uri and redirects with RFC 6749 <c>access_denied</c>.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("authorize/deny")]
+    [ProducesResponseType(StatusCodes.Status302Found)]
+    [ProducesResponseType(typeof(OAuthErrorResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> AuthorizeDeny(CancellationToken cancellationToken)
+    {
+        var submitRequest = await ReadSubmitRequestAsync(cancellationToken);
+        if (submitRequest is null)
+        {
+            return BadRequest(new OAuthErrorResponse
+            {
+                Error = "invalid_request",
+                ErrorDescription = "Malformed authorization request body."
+            });
+        }
+
+        var result = await authorizationService.DenyAuthorizationAsync(submitRequest.ToAuthorizeRequest(), cancellationToken);
         return MapResult(result);
     }
 
@@ -104,10 +126,6 @@ public sealed class OAuthController(
         if (Request.HasFormContentType)
         {
             var form = await Request.ReadFormAsync(cancellationToken);
-            var approveRaw = form["approve"].ToString();
-            var approve = string.IsNullOrWhiteSpace(approveRaw) ||
-                          !bool.TryParse(approveRaw, out var parsed) ||
-                          parsed;
 
             return new OAuthAuthorizeSubmitRequest
             {
@@ -119,8 +137,7 @@ public sealed class OAuthController(
                 CodeChallenge = form["code_challenge"],
                 CodeChallengeMethod = form["code_challenge_method"],
                 Email = form["email"],
-                Password = form["password"],
-                Approve = approve
+                Password = form["password"]
             };
         }
 

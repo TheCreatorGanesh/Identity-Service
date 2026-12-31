@@ -53,7 +53,7 @@ public sealed class OAuthAuthorizationServiceTests
             CodeChallengeMethod = "S256"
         };
 
-    private static OAuthAuthorizeSubmitRequest CreateValidSubmitRequest(bool approve = true) =>
+    private static OAuthAuthorizeSubmitRequest CreateValidSubmitRequest() =>
         new()
         {
             ResponseType = "code",
@@ -64,8 +64,7 @@ public sealed class OAuthAuthorizationServiceTests
             CodeChallenge = ValidCodeChallenge,
             CodeChallengeMethod = "S256",
             Email = "dr.elena@academic.edu",
-            Password = "SecurePassword123!",
-            Approve = approve
+            Password = "SecurePassword123!"
         };
 
     private static IdentityUserRecord CreateValidUser() =>
