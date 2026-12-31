@@ -89,4 +89,23 @@ public sealed class AuthAppSettingsTests
         var act = () => _ = options.ApiKey;
         act.Should().NotThrow();
     }
+
+    [Theory]
+    [InlineData("rs256", "RS256")]
+    [InlineData("ES256", "ES256")]
+    public void JwtOptions_SupportedSigningAlgorithm_NormalizesCase(string input, string expected)
+    {
+        var options = new JwtOptions { SigningAlgorithm = input };
+        options.SigningAlgorithm.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("HS256")]
+    [InlineData("PS256")]
+    public void JwtOptions_UnsupportedSigningAlgorithm_ThrowsInvalidOperationException(string invalidAlg)
+    {
+        var act = () => new JwtOptions { SigningAlgorithm = invalidAlg };
+        act.Should().Throw<InvalidOperationException>();
+    }
 }

@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json;
 using Asp.Versioning;
@@ -119,6 +120,46 @@ public sealed class OAuthController(
 
         var result = await authorizationService.DenyAuthorizationAsync(submitRequest.ToAuthorizeRequest(), cancellationToken);
         return MapResult(result);
+    }
+
+    /// <summary>
+    /// OpenID Connect UserInfo Endpoint (GET /oauth/userinfo).
+    /// Returns claims for the authenticated Bearer token.
+    /// </summary>
+    /// <response code="200">Authenticated user claims.</response>
+    /// <response code="401">Missing, invalid, or expired Bearer token.</response>
+    [Authorize]
+    [HttpGet("userinfo")]
+    [ProducesResponseType(typeof(OAuthUserInfoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    public IActionResult UserInfo()
+    {
+        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+               ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(sub))
+        {
+            return Unauthorized(new ErrorResponse
+            {
+                Error = "invalid_token",
+                Detail = "Authenticated subject claim could not be resolved from Bearer token.",
+                TraceId = HttpContext.TraceIdentifier
+            });
+        }
+
+        var email = User.FindFirstValue("email") ?? User.FindFirstValue(ClaimTypes.Email);
+        var name = User.FindFirstValue("name");
+        var preferredUsername = User.FindFirstValue("preferred_username")
+                             ?? User.FindFirstValue(ClaimTypes.Name)
+                             ?? User.Identity?.Name;
+
+        return Ok(new OAuthUserInfoResponse
+        {
+            Sub = sub,
+            Email = email,
+            Name = name,
+            PreferredUsername = preferredUsername
+        });
     }
 
     private async Task<OAuthAuthorizeSubmitRequest?> ReadSubmitRequestAsync(CancellationToken cancellationToken)

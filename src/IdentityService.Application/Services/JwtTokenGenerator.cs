@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using IdentityService.Application.Interfaces;
@@ -10,21 +9,22 @@ using IdentityService.Core.Models;
 namespace IdentityService.Application.Services;
 
 /// <summary>
-/// ASP.NET Core JWT token generator minting sub and email claims.
+/// ASP.NET Core JWT token generator minting sub and email claims with asymmetric signing and kid header.
 /// </summary>
 public sealed class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly JwtOptions _jwtOptions;
+    private readonly ISigningKeyProvider _signingKeyProvider;
 
-    public JwtTokenGenerator(IOptions<JwtOptions> jwtOptions)
+    public JwtTokenGenerator(IOptions<JwtOptions> jwtOptions, ISigningKeyProvider signingKeyProvider)
     {
         _jwtOptions = jwtOptions.Value;
+        _signingKeyProvider = signingKeyProvider;
     }
 
     public (string TokenString, int ExpiresInSeconds) GenerateToken(IdentityUserRecord user, bool rememberMe)
     {
         var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(_jwtOptions.Key);
 
         var claims = new List<Claim>
         {
@@ -33,7 +33,8 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             new(ClaimTypes.Name, user.Username),
             new(ClaimTypes.Email, user.Email),
             new("email", user.Email),
-            new("name", user.Name)
+            new("name", user.Name),
+            new("preferred_username", user.Username)
         };
 
         var expires = DateTime.UtcNow.AddHours(rememberMe ? 168 : 1);
@@ -44,9 +45,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             Expires = expires,
             Issuer = _jwtOptions.Issuer,
             Audience = _jwtOptions.Audience,
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(key),
-                SecurityAlgorithms.HmacSha256Signature)
+            SigningCredentials = _signingKeyProvider.GetSigningCredentials()
         };
 
         var token = tokenHandler.CreateToken(tokenDescriptor);

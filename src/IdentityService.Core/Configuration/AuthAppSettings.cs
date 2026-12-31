@@ -118,10 +118,13 @@ public sealed class CorsOptions
 public sealed class JwtOptions
 {
     public const string SectionName = "Jwt";
+    public const string DefaultSigningAlgorithm = "RS256";
+    public static readonly IReadOnlyList<string> SupportedSigningAlgorithms = ["RS256", "ES256"];
 
     private string _key = string.Empty;
     private string _issuer = "http://localhost:8080";
     private string _audience = "http://localhost:4200";
+    private string _signingAlgorithm = DefaultSigningAlgorithm;
 
     public string Key
     {
@@ -146,6 +149,45 @@ public sealed class JwtOptions
             : _audience;
         set => _audience = value;
     }
+
+    /// <summary>
+    /// Asymmetric JWS signing algorithm: "RS256" (default) or "ES256".
+    /// </summary>
+    public string SigningAlgorithm
+    {
+        get => _signingAlgorithm;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException("Missing required configuration: 'Jwt:SigningAlgorithm' is null or empty.");
+            }
+
+            var normalized = value.Trim().ToUpperInvariant();
+            if (!SupportedSigningAlgorithms.Contains(normalized))
+            {
+                throw new InvalidOperationException(
+                    $"Unsupported 'Jwt:SigningAlgorithm' value '{value}'. Supported algorithms: {string.Join(", ", SupportedSigningAlgorithms)}.");
+            }
+
+            _signingAlgorithm = normalized;
+        }
+    }
+
+    /// <summary>
+    /// Optional explicit key identifier (kid). When omitted, a deterministic thumbprint of the public key is used.
+    /// </summary>
+    public string? KeyId { get; set; }
+
+    /// <summary>
+    /// Optional PEM-encoded asymmetric private key (RSA or ECDSA). If omitted (along with PrivateKeyPath), an ephemeral key pair is generated at startup.
+    /// </summary>
+    public string? PrivateKeyPem { get; set; }
+
+    /// <summary>
+    /// Optional file path to a PEM-encoded asymmetric private key.
+    /// </summary>
+    public string? PrivateKeyPath { get; set; }
 }
 
 public sealed class LoggingOptions

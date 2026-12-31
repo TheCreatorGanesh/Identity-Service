@@ -8,6 +8,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddIdentityServiceApplication(this IServiceCollection services)
     {
+        services.AddSingleton<ISigningKeyProvider, AsymmetricSigningKeyProvider>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOAuthAuthorizationService, OAuthAuthorizationService>();
