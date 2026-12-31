@@ -114,3 +114,58 @@ public sealed class OAuthAuthorizePromptResponse
     [JsonPropertyName("code_challenge_method")]
     public required string CodeChallengeMethod { get; set; }
 }
+
+/// <summary>
+/// RFC 6749-compliant OAuth 2.0 Token Response payload (POST /oauth/token).
+/// </summary>
+public sealed class OAuthTokenResponse
+{
+    [JsonPropertyName("access_token")]
+    public required string AccessToken { get; init; }
+
+    [JsonPropertyName("token_type")]
+    public string TokenType { get; init; } = "Bearer";
+
+    [JsonPropertyName("expires_in")]
+    public required int ExpiresIn { get; init; }
+
+    [JsonPropertyName("refresh_token")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RefreshToken { get; init; }
+
+    [JsonPropertyName("scope")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Scope { get; init; }
+
+    [JsonPropertyName("id_token")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IdToken { get; init; }
+}
+
+/// <summary>
+/// Normalized form-urlencoded request payload for POST /oauth/token.
+/// </summary>
+public sealed class OAuthTokenRequest
+{
+    public string? GrantType { get; init; }
+    public string? Code { get; init; }
+    public string? RedirectUri { get; init; }
+    public string? CodeVerifier { get; init; }
+    public string? RefreshToken { get; init; }
+    public string? Scope { get; init; }
+    public string? ClientId { get; init; }
+    public string? ClientSecret { get; init; }
+    public string? AuthorizationHeader { get; init; }
+}
+
+/// <summary>
+/// Normalized form-urlencoded request payload for POST /oauth/revoke (RFC 7009).
+/// </summary>
+public sealed class OAuthRevokeRequest
+{
+    public string? Token { get; init; }
+    public string? TokenTypeHint { get; init; }
+    public string? ClientId { get; init; }
+    public string? ClientSecret { get; init; }
+    public string? AuthorizationHeader { get; init; }
+}

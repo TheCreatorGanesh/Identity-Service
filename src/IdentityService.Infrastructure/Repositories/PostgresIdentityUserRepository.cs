@@ -69,6 +69,54 @@ public sealed class PostgresIdentityUserRepository : IIdentityUserRepository
         }
     }
 
+    public async Task<IdentityUserRecord?> GetByAggregateIdAsync(string aggregateId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(aggregateId))
+        {
+            return null;
+        }
+
+        const string sql = @"
+            SELECT aggregateid, username, name, email, phone, 
+                   lastpasswordreset, twofactorenabled, lastlogin, lastloginip
+            FROM users 
+            WHERE aggregateid = @AggregateId 
+            LIMIT 1";
+
+        try
+        {
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+
+            await using var command = new NpgsqlCommand(sql, connection);
+            command.Parameters.AddWithValue("@AggregateId", aggregateId);
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                return new IdentityUserRecord(
+                    AggregateId: reader.GetString(reader.GetOrdinal("aggregateid")),
+                    Username: reader.GetString(reader.GetOrdinal("username")),
+                    Name: reader.GetString(reader.GetOrdinal("name")),
+                    Email: reader.GetString(reader.GetOrdinal("email")),
+                    Phone: reader.GetString(reader.GetOrdinal("phone")),
+                    LastPasswordReset: reader.IsDBNull(reader.GetOrdinal("lastpasswordreset")) ? null : reader.GetString(reader.GetOrdinal("lastpasswordreset")),
+                    TwoFactorEnabled: reader.GetBoolean(reader.GetOrdinal("twofactorenabled")),
+                    LastLogin: reader.IsDBNull(reader.GetOrdinal("lastlogin")) ? null : reader.GetDateTime(reader.GetOrdinal("lastlogin")),
+                    LastLoginIp: reader.IsDBNull(reader.GetOrdinal("lastloginip")) ? null : reader.GetString(reader.GetOrdinal("lastloginip"))
+                );
+            }
+
+            _logger.LogWarning("No staff record found in Identity DB for aggregateId: {AggregateId}", aggregateId);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Database query failed while fetching user record for aggregateId: {AggregateId}", aggregateId);
+            throw;
+        }
+    }
+
     public async Task RecordLoginAsync(string aggregateId, DateTimeOffset loginTime, string? ipAddress, CancellationToken cancellationToken = default)
     {
         const string sql = @"

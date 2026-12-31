@@ -13,6 +13,11 @@ public interface IIdentityUserRepository
     Task<IdentityUserRecord?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Finds a user record in the Identity database by its unique aggregate identifier (<c>sub</c>).
+    /// </summary>
+    Task<IdentityUserRecord?> GetByAggregateIdAsync(string aggregateId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Records login metadata for audit tracking.
     /// </summary>
     Task RecordLoginAsync(string aggregateId, DateTimeOffset loginTime, string? ipAddress, CancellationToken cancellationToken = default);
